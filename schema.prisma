@@ -1,0 +1,104 @@
+
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+    provider = "prisma-client-js"
+    binaryTargets = ["native", "linux-musl-arm64-openssl-3.0.x"]
+    output = "/home/ubuntu/messaging_pwa/app/node_modules/.prisma/client"
+}
+
+datasource db {
+    provider = "postgresql"
+    url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  settings  UserSettings?
+  readStates MessageReadState[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model UserSettings {
+  id                    String   @id @default(cuid())
+  userId                String   @unique
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  apiEndpoint          String   @default("https://v0-new-conversation-intelligent3900s-projects.vercel.app/api/messages?retrieve=true")
+  authToken            String?
+  bypassKey            String   @default("fnaShBFeVz2cqc3TYpvAOpWgLevv23kq")
+  audioEnabled         Boolean  @default(true)
+  pushEnabled          Boolean  @default(true)
+  autoRefreshEnabled   Boolean  @default(true)
+  refreshInterval      Int      @default(60) // minutes
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model Message {
+  id                String   @id
+  title             String
+  content           String
+  communityName     String
+  communityColor    String
+  timestamp         DateTime
+  sender            String
+  mediaAttachments  MediaAttachment[]
+  readStates        MessageReadState[]
+  lastSynced        DateTime @default(now())
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([timestamp])
+  @@index([communityName])
+}
+
+model MediaAttachment {
+  id        String   @id @default(cuid())
+  messageId String
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  url       String
+  type      String   // image, video, audio, document
+  filename  String?
+  size      Int?
+  createdAt DateTime @default(now())
+}
+
+model MessageReadState {
+  id        String   @id @default(cuid())
+  messageId String
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  isRead    Boolean  @default(false)
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([messageId, userId])
+}
+
+model SyncMetadata {
+  id            String   @id @default(cuid())
+  lastSyncAt    DateTime
+  totalMessages Int      @default(0)
+  syncStatus    String   @default("idle") // idle, syncing, error
+  errorMessage  String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Community {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  color       String
+  description String?
+  isActive    Boolean  @default(true)
+  messageCount Int     @default(0)
+  lastMessageAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
